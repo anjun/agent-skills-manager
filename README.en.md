@@ -75,7 +75,7 @@ asm outdated                      # check whether skills have upstream updates
 asm outdated --all                # include unknown + tips on how to get provenance
 asm outdated --update             # check then try auto-update
 asm outdated --update -y          # skip confirmation on update
-asm outdated --update dws         # update one skill only
+asm outdated --update dws         # update only the DingTalk bundle or migrate the legacy skill
 asm remove write-a-skill          # global uninstall (canonical + tool links)
 asm remove foo bar -y             # multiple, skip confirm
 asm doctor                        # health (broken links, missing truth, provenance, stale lock)
@@ -94,9 +94,11 @@ asm gates                         # list disable state
 | Provenance | Action |
 |------------|--------|
 | skill-lock (`npx skills`) | `npx skills update <names> -g -y` |
-| known (`knownsource.Catalog`) | run catalog `UpdateSpec` (currently dws: `upgrade -y` + `skill setup mono`) |
+| known (`knownsource.Catalog`) | Run the catalog `UpdateSpec`. ASM checks each `dingtalk-*` skill separately. Selecting any one updates the bundle once. |
 | git skill directory | `git pull --ff-only` |
 | upstream deleted / no path | skip with message |
+
+For a standalone DingTalk CLI, ASM runs `dws upgrade -y --skip-skills` followed by `dws skill setup --mode multi`. Migration backs up and retires legacy `dws` entries across clients. Run `asm sync` to add any missing links. Later updates refresh the DingTalk skills in `~/.agents/skills` and leave those links in place.
 
 Self-maintained skills without skill-lock / non-git: add a Catalog entry in `internal/knownsource` (fingerprint + upstream path + update command) to join check + `--update`.
 

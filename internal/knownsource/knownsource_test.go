@@ -67,3 +67,24 @@ func TestLookupMissing(t *testing.T) {
 		t.Fatal("expected miss")
 	}
 }
+
+func TestDWSMultiFingerprint(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name, bin string
+		want      bool
+	}{
+		{"dingtalk-calendar", "dws", true},
+		{"dingtalk-calendar", "other", false},
+		{"dingtalk-personal", "dws", false},
+	} {
+		md := "---\nname: " + tc.name + "\nmetadata:\n  requires:\n    bins: [" + tc.bin + "]\n---\n"
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(md), 0644); err != nil {
+			t.Fatal(err)
+		}
+		s, ok := Match(tc.name, dir)
+		if ok != tc.want || (ok && s.FolderPath() != "skills/multi/"+tc.name) {
+			t.Errorf("match %s/%s = %v, path %q", tc.name, tc.bin, ok, s.FolderPath())
+		}
+	}
+}

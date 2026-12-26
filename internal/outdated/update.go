@@ -90,7 +90,10 @@ func ApplyUpdates(report *Result, opt UpdateOptions) *UpdateResult {
 			continue
 		}
 		if len(want) > 0 && !want[strings.ToLower(e.Name)] {
-			continue
+			src, ok := knownsource.Lookup(e.Name)
+			if e.Provenance != ProvKnown || !ok || src.Update == nil || !want[src.Update.Bundle] {
+				continue
+			}
 		}
 		targets = append(targets, e)
 	}
@@ -118,9 +121,9 @@ func ApplyUpdates(report *Result, opt UpdateOptions) *UpdateResult {
 		lockSeen  = map[string]bool{}
 		gitOnes   []Entry
 		gitSeen   = map[string]bool{}
-		// known updates keyed by catalog name; value is first entry for reporting
+		// Index each installer by bundle name or individual catalog entry.
 		knownOnes []knownUpdateJob
-		knownSeen = map[string]bool{}
+		knownSeen = map[string]int{}
 		skips     []Entry
 	)
 	for _, e := range targets {
@@ -146,17 +149,19 @@ func ApplyUpdates(report *Result, opt UpdateOptions) *UpdateResult {
 				skips = append(skips, e)
 				continue
 			}
-			// OncePerMachine (default for multi-home installers): one run per catalog name
-			once := src.Update.OncePerMachine
-			if once && knownSeen[key] {
+			if src.Update.Bundle != "" {
+				key = src.Update.Bundle
+			}
+			job := knownUpdateJob{Entry: e, Source: src}
+			if i, seen := knownSeen[key]; seen && src.Update.OncePerMachine {
+				// A legacy bundle entry needs migration even if a product sorted first.
+				if src.Name == src.Update.Bundle {
+					knownOnes[i] = job
+				}
 				continue
 			}
-			if !knownSeen[key] {
-				knownSeen[key] = true
-				knownOnes = append(knownOnes, knownUpdateJob{Entry: e, Source: src})
-			} else if !once {
-				knownOnes = append(knownOnes, knownUpdateJob{Entry: e, Source: src})
-			}
+			knownSeen[key] = len(knownOnes)
+			knownOnes = append(knownOnes, job)
 		default:
 			skips = append(skips, e)
 		}

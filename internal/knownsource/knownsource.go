@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/anj/agent-skills-manager/internal/skill"
 	"github.com/anj/agent-skills-manager/internal/skilllock"
 )
 
@@ -30,6 +31,8 @@ type UpdateStep struct {
 // UpdateSpec is the auto-update path for a known-source skill.
 // Leave nil if check-only (outdated can still report; --update will skip).
 type UpdateSpec struct {
+	// Bundle names a shared installer. Selecting this name updates the group once.
+	Bundle string
 	// Action is the short id reported in UpdateItem.Action (e.g. "dws", "cli").
 	Action string
 	// RequiresBin must exist on PATH before running Steps (optional).
@@ -69,27 +72,68 @@ type Source struct {
 
 // Catalog is the built-in known-source list.
 // Prefer skill-lock / git when possible; only add installers that bypass both.
-var Catalog = []Source{
-	{
+var Catalog = dwsSources()
+
+func dwsUpdate(target string) *UpdateSpec {
+	return &UpdateSpec{
+		Bundle:         "dws",
+		Action:         "dws",
+		RequiresBin:    "dws",
+		InstallHint:    "https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli#installation",
+		OncePerMachine: true,
+		Steps: []UpdateStep{
+			{Argv: []string{"dws", "upgrade", "-y", "--skip-skills"}},
+			{Argv: []string{"dws", "skill", "setup", "--mode", "multi", "--target", target, "--yes"}},
+		},
+		SuccessMessage: "dws skill setup --mode multi --target " + target,
+		OutdatedHint:   "asm outdated --update dws",
+	}
+}
+
+func dwsSources() []Source {
+	legacy := Source{
 		Name:          "dws",
 		OwnerRepo:     "DingTalk-Real-AI/dingtalk-workspace-cli",
 		SkillPath:     "skills/mono/SKILL.md",
 		SourceURL:     "https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli",
 		PreferRelease: true, // dws skill setup / upgrade install release embeds, not main HEAD
 		Detect:        detectDWS,
-		Update: &UpdateSpec{
-			Action:         "dws",
-			RequiresBin:    "dws",
-			InstallHint:    "curl -fsSL https://raw.githubusercontent.com/DingTalk-Real-AI/dingtalk-workspace-cli/main/scripts/install-skills.sh | DWS_SKILLS_ROOT=$HOME sh",
-			OncePerMachine: true,
-			Steps: []UpdateStep{
-				{Argv: []string{"dws", "upgrade", "-y"}, ContinueOnError: true},
-				{Argv: []string{"dws", "skill", "setup", "--mode", "mono", "--target", "all", "--yes"}},
-			},
-			SuccessMessage: "dws upgrade -y + skill setup mono (once; compare uses latest release not main HEAD)",
-			OutdatedHint:   "update via dws upgrade -y then dws skill setup --mode mono --yes",
-		},
-	},
+		Update:        dwsUpdate("all"),
+	}
+	// Only migration needs to retire old per-agent dws folders. Refreshing
+	// the canonical copy preserves symlinks maintained by asm sync.
+	refresh := dwsUpdate("agents")
+	sources := []Source{legacy}
+	for _, product := range []string{
+		"aicard", "aisearch", "aitable", "calendar", "chat", "contact", "doc", "drive",
+		"event", "mail", "minutes", "misc", "shared", "tag", "todo", "wiki",
+	} {
+		name := "dingtalk-" + product
+		s := legacy
+		s.Name = name
+		s.SkillPath = "skills/multi/" + name + "/SKILL.md"
+		s.Detect = func(dir string) bool { return detectDWSProduct(dir, name) }
+		s.Update = refresh
+		sources = append(sources, s)
+	}
+	return sources
+}
+
+// Some products omit cli_version. All declare metadata.requires.bins.
+func detectDWSProduct(dir, name string) bool {
+	s, err := skill.Load(dir)
+	if err != nil || s.Frontmatter["name"] != name {
+		return false
+	}
+	meta, _ := s.Frontmatter["metadata"].(map[string]any)
+	requires, _ := meta["requires"].(map[string]any)
+	bins, _ := requires["bins"].([]any)
+	for _, bin := range bins {
+		if bin == "dws" {
+			return true
+		}
+	}
+	return false
 }
 
 // Match returns the first known source for a skill name + content path fingerprint.

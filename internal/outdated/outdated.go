@@ -327,7 +327,7 @@ func checkKnownSource(ent Entry, contentPath string, ks knownsource.Source, tree
 	ref := ""
 	refLabel := "HEAD"
 	if ks.PreferRelease {
-		if tag, err := skilllock.FetchLatestReleaseTag(ctx, ks.OwnerRepo); err == nil && tag != "" {
+		if tag, err := trees.LatestReleaseTag(ctx, ks.OwnerRepo); err == nil && tag != "" {
 			ref = tag
 			refLabel = tag
 		}
@@ -346,6 +346,13 @@ func checkKnownSource(ent Entry, contentPath string, ks knownsource.Source, tree
 	folder := ks.FolderPath()
 	remoteBlobs := tree.BlobsUnder(folder)
 	if len(remoteBlobs) == 0 {
+		// Only offer migration when the release actually contains the replacement.
+		if ks.Name == "dws" && tree.Blobs["skills/multi/dingtalk-shared/SKILL.md"] != "" {
+			ent.Status = StatusOutdated
+			ent.RemoteRef = refLabel
+			ent.Message = tr.S("outdated.msg.dws_multi", refLabel)
+			return ent
+		}
 		ent.Status = StatusError
 		ent.Message = "no blobs under " + folder + " on " + ks.OwnerRepo + "@" + refLabel
 		return ent

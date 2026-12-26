@@ -360,6 +360,7 @@ var zh = map[string]string{
 	"outdated.msg.fm_version":   "仅有 frontmatter version（无上游 URL）。提示: 加 skill-lock / git remote，或 asm remove %s",
 	"outdated.msg.no_prov":      "无 provenance（手工安装）。提示: npx skills add … -g、git clone 技能目录、knownsource Catalog，或 asm remove %s",
 	"outdated.msg.project_lock": "项目 lock: %s；内容 hash 对比尚未实现（仅支持全局 skill-lock / git / known）",
+	"outdated.msg.dws_multi":    "钉钉 %s 已拆分为 dingtalk-*，运行 asm outdated --update dws 备份并迁移旧入口",
 	"outdated.msg.known_ok":     "known 源 %s@%s（%d 个文件一致）",
 	"outdated.msg.known_diff":   "known 源 %s@%s: %d/%d 文件不同（如 %s）；%s",
 
@@ -751,6 +752,7 @@ Usage:
 	"outdated.msg.fm_version":   "frontmatter version only (no upstream URL). Tip: add skill-lock / git remote, or asm remove %s",
 	"outdated.msg.no_prov":      "no provenance (manual install). Tip: npx skills add … -g, git clone skill dir, knownsource Catalog, or asm remove %s",
 	"outdated.msg.project_lock": "project lock at %s; content-hash compare not implemented yet (global skill-lock / git / known only)",
+	"outdated.msg.dws_multi":    "DingTalk %s ships dingtalk-* skills. Run asm outdated --update dws to back up and migrate the legacy skill.",
 	"outdated.msg.known_ok":     "known source %s@%s (%d files match)",
 	"outdated.msg.known_diff":   "known source %s@%s: %d/%d files differ (e.g. %s); %s",
 

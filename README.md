@@ -75,7 +75,7 @@ asm outdated                      # 检查 skill 是否有上游更新
 asm outdated --all                # 含 unknown，并提示如何纳入更新
 asm outdated --update             # 检查并尝试自动更新
 asm outdated --update -y          # 更新时跳过确认
-asm outdated --update dws         # 只更新指定 skill
+asm outdated --update dws         # 只更新钉钉技能包（包括旧 dws 迁移）
 asm remove write-a-skill          # 全局卸载指定 skill（真源 + 各工具链接）
 asm remove foo bar -y             # 多个，跳过确认
 asm doctor                        # 健康检查（断链、缺真源、无 provenance、陈旧 lock）
@@ -94,9 +94,11 @@ asm gates                         # 列出关闭状态
 | 来源 | 动作 |
 |------|------|
 | skill-lock（npx skills） | `npx skills update <names> -g -y` |
-| known（`knownsource.Catalog`） | 按目录 `UpdateSpec` 执行（当前 dws：`upgrade -y` + `skill setup mono`） |
+| known（`knownsource.Catalog`） | 按 `UpdateSpec` 执行。钉钉的 `dingtalk-*` 逐个检查，选中任一项会整包更新一次 |
 | git skill 目录 | `git pull --ff-only` |
 | 上游已删除 / 无路径 | 跳过并提示 |
+
+独立安装的钉钉 CLI 通过 `dws upgrade -y --skip-skills` 升级，再运行 `dws skill setup --mode multi`。首次迁移会备份并清理各客户端的旧 `dws` 入口。运行 `asm sync` 可补齐工具链接，后续更新只刷新 `~/.agents/skills` 中的钉钉技能。
 
 仓库自维护但无 skill-lock / 非 git 的 skill：在 `internal/knownsource` 增加 Catalog 条目（指纹 + 上游路径 + 更新命令）即可接入检查与 `--update`。
 

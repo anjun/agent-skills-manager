@@ -23,8 +23,9 @@ var HTTPClient = &http.Client{Timeout: githubAPITimeout}
 
 // TreeCache caches recursive GitHub trees per owner/repo@ref.
 type TreeCache struct {
-	mu    sync.Mutex
-	trees map[string]*RepoTree // key: owner/repo\0ref
+	mu       sync.Mutex
+	trees    map[string]*RepoTree // key: owner/repo\0ref
+	releases sync.Map             // owner/repo → memoized latest release for this scan
 }
 
 // NewTreeCache creates an empty cache.
@@ -208,6 +209,14 @@ func fetchTreeBranch(ctx context.Context, ownerRepo, branch, token string) (*Rep
 // FetchRepoTree returns (and caches) the recursive tree for owner/repo.
 func (c *TreeCache) FetchRepoTree(ctx context.Context, ownerRepo, ref string) (*RepoTree, error) {
 	return c.fetchRepoTree(ctx, ownerRepo, ref)
+}
+
+// LatestReleaseTag keeps every skill in a bundle on the same release during a scan.
+func (c *TreeCache) LatestReleaseTag(ctx context.Context, ownerRepo string) (string, error) {
+	get, _ := c.releases.LoadOrStore(ownerRepo, sync.OnceValues(func() (string, error) {
+		return FetchLatestReleaseTag(ctx, ownerRepo)
+	}))
+	return get.(func() (string, error))()
 }
 
 // FetchLatestReleaseTag returns the latest non-draft release tag (e.g. "v1.0.52").
